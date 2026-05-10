@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Life Sim</title>
+<style>
+:root {
+  --bg:#080808; --fg:#d8d8d8; --green:#4ec94e; --yellow:#f5c518;
+  --red:#e05252; --blue:#5b8fff; --dim:#555; --border:#2a2a2a; --card:#111;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:var(--bg);color:var(--fg);font-family:'Courier New',monospace;font-size:15px;line-height:1.5;}
+#app{max-width:460px;margin:0 auto;padding:14px 14px 60px;}
+h1{font-size:1.1em;color:var(--green);letter-spacing:3px;margin-bottom:6px;}
+h2{font-size:.9em;color:var(--yellow);letter-spacing:1px;margin-bottom:10px;text-transform:uppercase;}
+p{color:var(--fg);margin-bottom:10px;line-height:1.65;}
+.dim{color:var(--dim);}
+.g{color:var(--green);}
+.y{color:var(--yellow);}
+.r{color:var(--red);}
+.b{color:var(--blue);}
+small{font-size:12px;color:var(--dim);}
+
+/* BUTTONS */
+button{display:block;width:100%;padding:13px 14px;margin:7px 0;background:var(--card);border:1px solid var(--border);color:var(--fg);font-family:'Courier New',monospace;font-size:14px;text-align:left;cursor:pointer;border-radius:4px;line-height:1.45;-webkit-tap-highlight-color:transparent;}
+button:active{border-color:var(--green);background:#151515;}
+.btn-label{color:var(--green);}
+.btn-sub{display:block;color:var(--dim);font-size:12px;margin-top:3px;}
+.btn-muted{border-color:#1e1e1e;color:var(--dim);}
+.btn-warn{border-color:#5a1f1f;}
+
+/* TOP BAR */
+#topbar{display:flex;justify-content:space-between;align-items:center;padding:8px 0 10px;border-bottom:1px solid var(--border);margin-bottom:14px;font-size:12px;}
+#topbar .cash{color:var(--green);font-size:14px;font-weight:bold;}
+#topbar .date{color:var(--dim);}
+#topbar .peek-btn{background:none;border:none;color:var(--dim);font-size:12px;padding:4px 8px;width:auto;margin:0;cursor:pointer;}
+
+/* MOMENT CARD */
+.moment-time{font-size:11px;color:var(--yellow);letter-spacing:2px;text-transform:uppercase;margin-bottom:6px;}
+.moment-context{background:var(--card);border:1px solid var(--border);border-radius:4px;padding:14px;margin-bottom:14px;line-height:1.7;}
+
+/* RESULT */
+.result-box{background:#0b1a0b;border-left:3px solid var(--green);padding:12px;margin:12px 0;font-size:13px;line-height:1.7;}
+.effect-line{font-size:12px;margin-top:8px;}
+.ep{color:var(--green);}
+.en{color:var(--red);}
+
+/* STAT BARS */
+.bars{margin:8px 0;}
+.bar-row{display:flex;align-items:center;margin:5px 0;gap:8px;}
+.bar-lbl{font-size:11px;color:var(--dim);width:70px;flex-shrink:0;}
+.bar-track{flex:1;height:5px;background:#1e1e1e;border-radius:3px;}
+.bar-fill{height:100%;border-radius:3px;transition:width .3s;}
+.bar-val{font-size:11px;color:var(--dim);width:28px;text-align:right;flex-shrink:0;}
+.fg{background:var(--green);}
+.fy{background:var(--yellow);}
+.fr{background:var(--red);}
+
+/* CARDS */
+.card{background:var(--card);border:1px solid var(--border);border-radius:5px;padding:13px;margin-bottom:11px;}
+.card-head{font-size:11px;color:var(--yellow);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;}
+
+/* MONTH SUMMARY */
+.sum-row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #191919;font-size:13px;}
+.sum-row.total{border-top:1px solid var(--border);margin-top:6px;border-bottom:none;font-size:14px;}
+
+/* ASSET ROW */
+.asset-row{padding:7px 0;border-bottom:1px solid #191919;font-size:13px;}
+.asset-row:last-child{border-bottom:none;}
+
+/* STATUS PANEL */
+#status-panel{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.95);z-index:100;overflow-y:auto;padding:14px;}
+#status-panel.open{display:block;}
+
+/* SECTION DIVIDER */
+hr{border:none;border-top:1px solid var(--border);margin:14px 0;}
+.section-label{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin:14px 0 6px;}
+
+/* TITLE SCREEN */
+.title-hero{text-align:center;padding:40px 0 20px;}
+.title-hero h1{font-size:1.4em;margin-bottom:4px;}
+.career-card{background:var(--card);border:1px solid var(--border);border-radius:5px;padding:14px;margin:8px 0;cursor:pointer;}
+.career-card:active{border-color:var(--green);}
+.career-card h3{color:var(--green);font-size:14px;margin-bottom:4px;}
+.career-card p{font-size:13px;color:var(--dim);margin:0;}
+
+/* INPUT */
+input[type=text]{width:100%;padding:12px;background:var(--card);border:1px solid var(--border);color:var(--fg);font-family:'Courier New',monospace;font-size:15px;border-radius:4px;margin-bottom:10px;}
+input[type=text]:focus{outline:none;border-color:var(--green);}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="status-panel"></div>
+<script>
+// ═══════════════════════════════════════════════
+// 1. CONSTANTS & HELPERS
+// ═══════════════════════════════════════════════
+
+const SAVE_KEY = 'lifesim_v2';
+const DAYS_PER_MONTH = 28;
+
+function clamp(v,lo=0,hi=100){return Math.max(lo,Math.min(hi,v));}
+function rand(a,b){return Math.floor(Math.random()*(b-a+1))+a;}
+function pick(arr){return arr[Math.floor(Math.random()*arr.length)];}
+function money(n){return(n<0?'-$':'$')+Math.abs(Math.round(n)).toLocaleString();}
+function pct(v){return Math.round(v)+'%';}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+
+function weightedPick(items){
+  let total=items.reduce((s,i)=>s+(i.weight||1),0),r=Math.random()*total;
+  for(const it of items){r-=(it.weight||1);if(r<=0)return it;}
+  return items[items.length-1];
+}
+
+function applyEffects(player,effects){
+  const logs=[];
+  const STATS=['health','fatigue','happiness','stress','reputation','family_rel','social','credit_score'];
+  for(const[k,v] of Object.entries(effects)){
+    if(k==='cash'){player.cash=Math.max(0,player.cash+v);logs.push({v,label:'cash'});}
+    else if(k==='debt'){player.debt=Math.max(0,player.debt+v);logs.push({v,label:'debt'});}
+    else if(k==='experience'){player.experience=+(player.experience+v).toFixed(2);}
+    else if(k==='days_consumed'){player.pendingDays=(player.pendingDays||0)+v;}
+    else if(STATS.includes(k)){
+      const before=player[k];
+      player[k]=clamp(player[k]+v);
+      const actual=player[k]-before;
+      if(actual!==0)logs.push({v:actual,label:STAT_LABEL[k]||k});
+    } else if(k in(player.cd||{})){
+      player.cd[k]=(player.cd[k]||0)+v;
+    }
+  }
+  return logs;
+}
+
+const STAT_LABEL={health:'Health',fatigue:'Fatigue',happiness:'Happiness',stress:'Stress',
+  reputation:'Rep',family_rel:'Family',social:'Social',credit_score:'Credit'};
+
+// ═══════════════════════════════════════════════
+// 2. PLAYER FACTORY
+// ═══════════════════════════════════════════════
+
+function createPlayer(name,career,profileIdx){
+  const mod=CAREERS[career];
+  const prof=mod.profiles[profileIdx];
+  return {
+    name, career,
+    age:prof.age, day:1, month:1, year:2024,
+    health:75, fatigue:20, happiness:65, stress:30,
+    reputation:prof.reputation||50, family_rel:60, social:50,
+    cash:prof.cash, debt:prof.debt, credit_score:prof.credit||620,
+    monthly_salary:prof.salary||0, monthly_expenses:prof.expenses||1800,
+    has_spouse:false, has_kids:false, num_kids:0, spouse_name:'',
+    days_no_family:0,
+    experience:prof.experience||0,
+    month_revenue:0,
+    assets:[],
+    cd:{...prof.cd},        // career data
+    assetOpCooldown:0,      // days until next asset opportunity
+    dayLog:[],              // what happened today
+  };
+}
+
+// ═══════════════════════════════════════════════
+// 3. UNIVERSAL LIFE MOMENTS
+// ═══════════════════════════════════════════════
+
+// Morning life events (0–1 per day, reactive to stats/context)
+const MORNING_EVENTS=[
+  {id:'spouse_call',weight:25,
+   when:p=>p.has_spouse&&p.days_no_family>=1,
+   time:'Early morning',
+   ctx:p=>`Your phone buzzes. ${p.spouse_name||'Your partner'} is calling. It's 5:40 AM.`,
+   opts:[
+     {l:'Pick up — talk for a few minutes',sub:'Takes 20 min',
+      e:{family_rel:8,fatigue:2},r:'Warm call. Hearing their voice sets a better tone for the day.'},
+     {l:'Send a voice note instead',sub:'Quick but personal',
+      e:{family_rel:3},r:'Short but genuine. They reply with a heart emoji.'},
+     {l:'Let it ring — you\'ll call tonight',sub:'You tell yourself',
+      e:{family_rel:-5},r:'The call goes to voicemail. Tonight comes and goes.'},
+   ]},
+  {id:'bad_sleep',weight:10,
+   when:p=>p.fatigue>65,
+   time:'Morning',
+   ctx:()=>'You barely slept. The alarm feels like an assault.',
+   opts:[
+     {l:'Push through — grind anyway',e:{stress:12,health:-3},
+      r:'You make it work. But you\'re running on empty.'},
+     {l:'Take it slow — ease into the day',e:{fatigue:-15,stress:-5},
+      r:'Smart. A slow start beats a crash.'},
+     {l:'Call in late — need another hour',e:{fatigue:-25,cash:-50},
+      r:'The extra sleep helps. Worth the lost time.'},
+   ]},
+  {id:'money_stress',weight:8,
+   when:p=>p.cash<600,
+   time:'Morning',
+   ctx:()=>'You check your account before getting out of bed. The number stings.',
+   opts:[
+     {l:'Block it out — work will sort it',e:{stress:15,happiness:-5},
+      r:'You push the anxiety down and get moving.'},
+     {l:'Sit with it — make a plan',e:{stress:5,experience:0.05},
+      r:'You sketch out the week. Having a plan helps.'},
+   ]},
+  {id:'good_news',weight:5,
+   when:p=>p.reputation>65,
+   time:'Morning',
+   ctx:()=>'A positive review / referral comes in. Someone appreciated your work.',
+   opts:[
+     {l:'Take a moment to feel good about it',e:{happiness:10,stress:-5},
+      r:'Small wins matter. You head out feeling capable.'},
+     {l:'Share it with someone',e:{social:6,happiness:8},
+      r:'You send it to a friend. They\'re proud of you.'},
+   ]},
+  {id:'health_check',weight:7,
+   when:p=>p.health<45,
+   time:'Morning',
+   ctx:()=>'Something\'s wrong. You\'ve been ignoring it. It\'s getting louder.',
+   opts:[
+     {l:'See a doctor today — no more delays',e:{health:20,cash:-280,stress:-10},
+      r:'Turns out it was manageable. You feel real relief.'},
+     {l:'Pharmacy run — grab what helps',e:{health:8,cash:-45},
+      r:'Patches the issue for now.'},
+     {l:'Not today — too much going on',e:{health:-8,stress:10},
+      r:'You know it\'s wrong. The body keeps the score.'},
+   ]},
+];
+
+// Evening activities — player picks exactly ONE per day
+const EVENING_ACTIVITIES=[
+  {id:'call_home',label:'Call home',sub:'Catch up with your partner / family',
+   when:p=>p.has_spouse,weight:5,
+   e:{family_rel:9,stress:-6,happiness:6},
+   r:'Good long call. You hang up feeling connected.'},
+  {id:'gym',label:'Hit the gym',sub:'Burn off the day',
+   when:()=>true,weight:4,
+   e:{health:11,fatigue:9,stress:-11},
+   r:'Tough workout. Your body thanks you in the morning.'},
+  {id:'real_meal',label:'Cook a real meal',sub:'No fast food tonight',
+   when:()=>true,weight:3,
+   e:{health:7,happiness:9,cash:-30},
+   r:'Simple, warm, satisfying.'},
+  {id:'go_out',label:'Go out — see people',sub:'Bar, dinner, whatever',
+   when:()=>true,weight:2,
+   e:{social:14,happiness:11,cash:-75,fatigue:12,stress:-16},
+   r:'Loud night. Good laughs. You needed that.'},
+  {id:'early_bed',label:'Sleep early',sub:'Best investment',
+   when:()=>true,weight:5,
+   e:{fatigue:-38,health:6},
+   r:'Best decision all day. Eight solid hours.'},
+  {id:'decompress',label:'Watch TV / scroll',sub:'Brain off',
+   when:()=>true,weight:4,
+   e:{stress:-20,happiness:5,fatigue:-8},
+   r:'Mind goes quiet. You needed this.'},
+  {id:'study',label:'Study / self-improve',sub:'Work on yourself',
+   when:()=>true,weight:2,
+   e:{experience:0.1,stress:5,happiness:4,reputation:1},
+   r:'Slow burn. You\'re better for it.'},
+  {id:'side_hustle',label:'Work late / side hustle',sub:'Extra money, extra cost',
+   when:()=>true,weight:2,
+   e:{cash:rand(80,220),fatigue:14,stress:12,family_rel:-4},
+   r:'Made some money. But it costs something too.'},
+];
+
+// Special life events (low weight, surface contextually)
+const LIFE_EVENTS=[
+  {id:'kid_sick',weight:3,
+   when:p=>p.has_kids,
+   time:'Mid-day',
+   ctx:()=>'School called. One of your kids is sick. They need you.',
+   opts:[
+     {l:'Drop everything — go pick them up',
+      e:{family_rel:18,cash:-120,month_revenue:-120},
+      r:'Your kid\'s face lights up when they see you. Some things matter more.'},
+     {l:'Ask your partner to handle it',
+      e:{family_rel:-10},
+      r:'It works out. But your partner isn\'t thrilled. Neither are you.'},
+   ]},
+  {id:'relationship_tension',weight:10,
+   when:p=>p.has_spouse&&p.family_rel<40,
+   time:'Evening',
+   ctx:()=>'There\'s been a distance lately. Tonight it surfaces in a fight you didn\'t see coming.',
+   opts:[
+     {l:'Have the real conversation — no deflecting',
+      e:{family_rel:18,stress:12},
+      r:'Hard. Necessary. Things feel a bit more honest.'},
+     {l:'Apologize and plan something together',
+      e:{family_rel:12,cash:-120,happiness:8},
+      r:'Small gesture, real effect. You needed this.'},
+     {l:'Say it\'s fine — brush it off',
+      e:{family_rel:-14,stress:6},
+      r:'It\'s not fine. You both know it.'},
+   ]},
+  {id:'old_friend',weight:4,
+   when:p=>p.social<35,
+   time:'Evening',
+   ctx:()=>'Out of nowhere, an old friend texts. "Haven\'t heard from you. You good?"',
+   opts:[
+     {l:'Meet them tonight',
+      e:{social:18,happiness:13,cash:-60,fatigue:12,stress:-18},
+      r:'Good night. You forgot how much you needed to laugh.'},
+     {l:'Text back, plan something soon',
+      e:{social:6},
+      r:'Connection maintained. Follow through this time.'},
+     {l:'Reply "been busy" and leave it',
+      e:{social:-4},
+      r:'They\'ll stop reaching out eventually.'},
+   ]},
+  {id:'windfall',weight:2,
+   when:()=>true,
+   time:'Afternoon',
+   ctx:()=>'Tax refund, bonus, forgotten payment — unexpected money hit your account.',
+   opts:[
+     {l:'Throw it at debt',e:{debt:-700,stress:-8},r:'Smart. Less weight on your shoulders.'},
+     {l:'Keep it as a cushion',e:{cash:700,stress:-10},r:'Having a buffer feels good.'},
+     {l:'Treat yourself — you earned it',e:{cash:200,happiness:18},r:'Worth it. Life\'s short.'},
+   ]},
+  {id:'opportunity_loan',weight:3,
+   when:p=>p.debt<8000&&p.credit_score>640&&p.cash<1500,
+   time:'Afternoon',
+   ctx:()=>'Bank sent a pre-approval for a personal loan. Up to $5,000 at 11% APR.',
+   opts:[
+     {l:'Take it — I need the cushion',e:{cash:5000,debt:5550},r:'Money in. Debt added. Use it wisely.'},
+     {l:'Pass — staying lean',e:{},r:'Discipline. Harder short-term, better long-term.'},
+   ]},
+  {id:'health_collapse',weight:4,
+   when:p=>p.health<30&&p.stress>70,
+   time:'Mid-day',
+   ctx:()=>'Your body sends a clear signal. You can\'t push through this one.',
+   opts:[
+     {l:'Emergency doctor visit — full stop',e:{health:25,cash:-400,stress:-20},
+      r:'Serious wake-up call. You were closer to burnout than you knew.'},
+     {l:'Take two days off — rest fully',e:{health:15,fatigue:-40,cash:-200},
+      r:'You need this. Everything else waits.'},
+   ]},
+  {id:'dating_chance',weight:5,
+   when:p=>!p.has_spouse&&p.social>45,
+   time:'Evening',
+   ctx:()=>'You meet someone interesting. There\'s a spark there.',
+   opts:[
+     {l:'Ask them out this week',e:{happiness:12,social:8},
+      r:'They say yes. Let\'s see where this goes.'},
+     {l:'Exchange numbers, no pressure',e:{social:5,happiness:6},
+      r:'Slow and easy. Better that way.'},
+     {l:'Let it pass — not the right time',e:{},
+      r:'Maybe next time.'},
+   ]},
+  {id:'new_partner',weight:3,
+   when:p=>!p.has_spouse&&p.happiness>55&&p.social>60,
+   time:'Evening',
+   ctx:()=>'Things have been going well with the person you\'ve been seeing. They want to make it official.',
+   opts:[
+     {l:'Say yes — you\'re all in',e:{happiness:20,family_rel:15,monthly_expenses:300},
+      r:'New chapter. You\'re smiling.'},
+     {l:'Not ready yet',e:{happiness:-5},r:'They understand. For now.'},
+   ],
+   after:(player)=>{if(player.cd._partnered){player.has_spouse=true;player.spouse_name=pick(['Alex','Jordan','Morgan','Casey','Riley','Taylor','Jamie']);player.days_no_family=0;}}},
+  {id:'propose_marriage',weight:2,
+   when:p=>p.has_spouse&&p.family_rel>70&&!p.has_kids&&p.cash>3000,
+   time:'Evening',
+   ctx:()=>'You\'ve been thinking about the next step. Tonight feels right.',
+   opts:[
+     {l:'Pop the question',e:{happiness:30,family_rel:20,cash:-800},r:'They say yes. Best night in a long time.'},
+     {l:'Not yet — timing isn\'t right',e:{},r:'You\'ll know when it\'s time.'},
+   ]},
+  {id:'baby_news',weight:2,
+   when:p=>p.has_spouse&&p.family_rel>60&&!p.has_kids,
+   time:'Evening',
+   ctx:()=>'Your partner sits you down. Big news: you\'re going to be a parent.',
+   opts:[
+     {l:'Over the moon — we\'re ready',e:{happiness:25,stress:15,monthly_expenses:700},
+      r:'Life just changed. In the best way.'},
+     {l:'Terrified but grateful',e:{happiness:15,stress:25,monthly_expenses:700},
+      r:'You\'ll figure it out. Everyone does.'},
+   ],
+   after:(p)=>{p.has_kids=true;p.num_kids=1;}},
+];
+
+// ═══════════════════════════════════════════════
+// 4. CAREER MODULE — TRUCKER
+// ═══════════════════════════════════════════════
+
+const TRUCKER={
+  id:'trucker',
+  name:'Trucker',
+  tagline:'Company driver → Owner-Operator → Fleet Boss',
+  desc:'Start hauling for BigRig Logistics. Save up. Buy your first truck. Build a fleet.',
+  winCondition:p=>p.assets.length>=6?'You built a fleet of 6 trucks. You made it.':null,
+
+  profiles:[
+    {label:'Young & broke',sub:'Age 22 · $400 · $18k debt · 6 months experience',
+     age:22,cash:400,debt:18000,experience:0.5,reputation:35,salary:3800,expenses:1600,credit:570,
+     cd:{employer:'BigRig Logistics',miles:0,deliveries:0,violations:0,onRouteDays:0,routePay:0,assetType:'truck'}},
+    {label:'Mid-career',sub:'Age 30 · $800 · $12k debt · 2 years  [Recommended]',
+     age:30,cash:800,debt:12000,experience:2,reputation:50,salary:4200,expenses:1800,credit:620,
+     cd:{employer:'BigRig Logistics',miles:0,deliveries:0,violations:0,onRouteDays:0,routePay:0,assetType:'truck'}},
+    {label:'Veteran',sub:'Age 40 · $2,000 · $5k debt · 8 years',
+     age:40,cash:2000,debt:5000,experience:8,reputation:65,salary:4800,expenses:2000,credit:680,
+     cd:{employer:'BigRig Logistics',miles:0,deliveries:0,violations:0,onRouteDays:0,routePay:0,assetType:'truck'}},
+  ],
+
+  assetName:'truck',
+  assetMarket:[
+    {name:'2012 Mack Pinnacle',price:28000,down:4200,monthly:600,maintenance:750,mi:680000,cond:44},
+    {name:'2015 Peterbilt 579',price:45000,down:6750,monthly:950,maintenance:600,mi:480000,cond:62},
+    {name:'2018 Kenworth T680',price:68000,down:10200,monthly:1300,maintenance:500,mi:310000,cond:74},
+    {name:'2020 Freightliner Cascadia',price:88000,down:13200,monthly:1650,maintenance:450,mi:210000,cond:83},
+    {name:'2022 Volvo VNL 860',price:105000,down:15750,monthly:1900,maintenance:400,mi:140000,cond:91},
+  ],
+
+  routes:[
+    {name:'Local run',desc:'Quick city delivery',days:1,pay:[380,520],miles:[200,350],fatigue:14,rep:1,minExp:0},
+    {name:'Regional haul',desc:'Overnight, nearby state',days:2,pay:[1200,1600],miles:[500,700],fatigue:28,rep:2,minExp:0.5},
+    {name:'Long haul',desc:'Multi-state, 3 days',days:3,pay:[2400,3200],miles:[1000,1400],fatigue:48,rep:4,minExp:1},
+    {name:'Cross-country',desc:'Coast to coast, 6 days',days:6,pay:[4800,6200],miles:[2000,2800],fatigue:72,rep:7,minExp:2},
+    {name:'Priority freight',desc:'Time-sensitive, big pay',days:2,pay:[2000,2800],miles:[600,900],fatigue:35,rep:5,minExp:1.5},
+    {name:'Hazmat run',desc:'Specialized cargo, hazard pay',days:2,pay:[2200,3000],miles:[500,800],fatigue:32,rep:6,minExp:3},
+  ],
+
+  roadEvents:[
+    {w:20,apply(p,logs){logs.push('Weigh station: clean bill. Keep rolling.');p.reputation=clamp(p.reputation+1);}},
+    {w:18,apply(p,logs){logs.push('Clear highway, great weather. You make good time.');}},
+    {w:12,apply(p,logs){const b=rand(80,220);p.cash+=b;logs.push(`Early delivery bonus: +${money(b)}.`);p.happiness=clamp(p.happiness+5);}},
+    {w:10,apply(p,logs){logs.push('Heavy traffic. Adds hours to your day.');p.fatigue=clamp(p.fatigue+12);p.stress=clamp(p.stress+8);}},
+    {w:8,apply(p,logs){const c=rand(350,900);p.cash-=c;logs.push(`Tire blowout. Cost: ${money(c)}.`);p.fatigue=clamp(p.fatigue+15);p.stress=clamp(p.stress+15);}},
+    {w:6,apply(p,logs){logs.push('DOT inspection. Log is clean — inspector waves you through.');p.reputation=clamp(p.reputation+2);}},
+    {w:5,apply(p,logs){const f=rand(200,700);p.cash-=f;p.violations=(p.cd.violations||0)+1;p.cd.violations=p.violations|0;logs.push(`DOT violation. Fine: ${money(f)}.`);p.reputation=clamp(p.reputation-5);p.stress=clamp(p.stress+18);}},
+    {w:7,apply(p,logs){logs.push('Rest stop. Solid nap, real food.');p.fatigue=clamp(p.fatigue-20);p.health=clamp(p.health+5);}},
+    {w:5,apply(p,logs){const s=rand(50,150);p.cash+=s;logs.push(`Cheap diesel. Saved ${money(s)}.`);}},
+    {w:4,apply(p,logs){const c=rand(80,250);p.cash-=c;logs.push(`Detour adds miles. Extra fuel: ${money(c)}.`);}},
+  ],
+
+  // Returns today's work moments based on player state
+  getWorkMoments(player){
+    const cd=player.cd;
+
+    // Currently on a multi-day route
+    if(cd.onRouteDays>0){
+      const ev=weightedPick(this.roadEvents);
+      const logs=[];
+      ev.apply(player,logs);
+      cd.onRouteDays--;
+      const finishing=cd.onRouteDays===0;
+      let result=logs.join(' ');
+      if(finishing){
+        const pay=cd.routePay||0;
+        player.cash+=pay;
+        player.month_revenue+=pay;
+        cd.deliveries=(cd.deliveries||0)+1;
+        player.reputation=clamp(player.reputation+3);
+        result+=` Delivery complete. Paid: ${money(pay)}.`;
+        cd.routePay=0;
+      }
+      return [{
+        type:'work',
+        time:'On the road',
+        ctx:finishing?'Last stretch. You can see the end.':'Miles blur together. Road life.',
+        opts:[{l:finishing?'Pull in and deliver':'Keep driving',e:{},r:result}],
+        forced:true,
+      }];
+    }
+
+    // Choose a route
+    const available=this.routes.filter(r=>player.experience>=r.minExp);
+    const choices=available.slice(0,4).map(r=>{
+      const pay=rand(r.pay[0],r.pay[1]);
+      const mi=rand(r.miles[0],r.miles[1]);
+      const repBonus=player.reputation>65?Math.round(pay*0.08):0;
+      const total=pay+repBonus;
+      return {
+        l:r.name,
+        sub:`${r.days} day${r.days>1?'s':''} · ${money(total)} · ${mi.toLocaleString()} mi`,
+        e:{fatigue:r.fatigue,experience:+(mi/80000).toFixed(2)},
+        r:`You take the ${r.name.toLowerCase()}. ${r.desc}. ${r.days>1?`On the road for ${r.days} days.`:'Back home tonight.'}`,
+        _routeDays:r.days-1,
+        _routePay:total,
+        _miles:mi,
+      };
+    });
+    choices.push({
+      l:'Skip work today',
+      sub:'Rest, maintenance, or personal day',
+      e:{fatigue:-15,health:5},
+      r:'You take the day. Sometimes you need it.',
+      _skip:true,
+    });
+
+    return [{
+      type:'work',
+      time:'Dispatch board',
+      ctx:player.assets.length
+        ?'Routes in from the dispatcher. Your truck\'s ready.'
+        :'BigRig has routes up. You\'re on the clock.',
+      opts:choices,
+      onPick:(player,opt)=>{
+        if(opt._routeDays>0){
+          player.cd.onRouteDays=opt._routeDays;
+          player.cd.routePay=opt._routePay;
+        }
+        if(opt._miles)player.cd.miles=(player.cd.miles||0)+opt._miles;
+      },
+    }];
+  },
+
+  getAssetOpportunityMoment(player){
+    const truck=this.assetMarket.find(t=>player.cash>=t.down&&player.credit_score>=580);
+    if(!truck)return null;
+    return {
+      type:'life',
+      time:'Afternoon',
+      ctx:`Your buddy mentions a ${truck.name} for sale. ${money(truck.price)}. Down payment is ${money(truck.down)} — you've got it.`,
+      opts:[
+        {l:`Buy it — become an owner-operator`,
+         sub:`${money(truck.monthly)}/mo payments · ${money(truck.maintenance)}/mo maintenance`,
+         e:{cash:-truck.down},
+         r:`Done. You now own a ${truck.name}. Everything changes.`,
+         _buyAsset:{...truck,loanLeft:truck.price-truck.down,isPaidOff:false}},
+        {l:'Not yet — keep saving',e:{},r:'Patience. The right moment will come.'},
+      ],
+      onPick:(player,opt)=>{
+        if(opt._buyAsset){
+          player.assets.push({
+            ...opt._buyAsset,
+            cond:opt._buyAsset.cond,
+            driver:null,driverSalary:0,
+          });
+          player.monthly_salary=0;
+          player.cd.employer='Self-Employed';
+          player.assetOpCooldown=60;
+        }
+      },
+    };
+  },
+
+  // Fleet events that fire in monthly tick
+  monthlyFleetEvents(player){
+    const lines=[];
+    player.assets.slice(1).forEach(a=>{
+      const d=a.driver||'Unnamed driver';
+      const r=Math.random();
+      if(r<0.08){a.driver=null;a.driverSalary=0;lines.push(`${d} quit your ${a.name}. Truck is idle.`);}
+      else if(r<0.18){const c=rand(800,3000);player.cash-=c;a.cond=clamp(a.cond-15,0,100);lines.push(`${a.name} breakdown. Repair: ${money(c)}.`);}
+      else if(r<0.28){const b=rand(300,900);player.cash+=b;player.month_revenue+=b;lines.push(`${d} great month. Bonus revenue: ${money(b)}.`);}
+      else{lines.push(`${a.name} / ${d}: routine month.`);}
+      a.cond=clamp(a.cond-rand(1,3),0,100);
+    });
+    // Loan paydown
+    player.assets.forEach(a=>{
+      if(!a.isPaidOff){
+        a.loanLeft=Math.max(0,a.loanLeft-a.monthly);
+        if(a.loanLeft===0){a.isPaidOff=true;a.monthly=0;lines.push(`${a.name} is fully paid off!`);}
+        player.cash=Math.max(0,player.cash-a.monthly);
+        player.cash=Math.max(0,player.cash-a.maintenance);
+      }
+    });
+    return lines;
+  },
+
+  dashboardExtra(player){
+    const cd=player.cd;
+    return [
+      {l:'Employer',v:cd.employer||'BigRig Logistics'},
+      {l:'Miles driven',v:(cd.miles||0).toLocaleString()},
+      {l:'Deliveries',v:cd.deliveries||0},
+      {l:'Violations',v:cd.violations||0},
+      {l:'Experience',v:player.experience.toFixed(1)+' yrs'},
+      {l:'Trucks owned',v:player.assets.length},
+    ];
+  },
+};
+
+// ═══════════════════════════════════════════════
+// 5. CAREER MODULE — REAL ESTATE AGENT
+// ═══════════════════════════════════════════════
+
+const REALTY={
+  id:'realty',
+  name:'Real Estate Agent',
+  tagline:'Junior Agent → Senior Agent → Own a Brokerage',
+  desc:'Work under a broker. Build a client base. Close deals. Open your own shop.',
+  winCondition:p=>p.assets.length>=5&&(p.cash-p.debt)>500000?'You built a brokerage worth over $500k. You made it.':null,
+
+  profiles:[
+    {label:'Fresh license',sub:'Age 24 · $600 · $22k debt · 0 commissions',
+     age:24,cash:600,debt:22000,experience:0,reputation:35,salary:0,expenses:1800,credit:590,
+     cd:{brokerage:'Apex Realty',deals:0,commissions:0,pendingDeals:[],licenseLevel:1,assetType:'brokerage'}},
+    {label:'Two years in',sub:'Age 28 · $1,200 · $14k debt · 8 deals closed  [Recommended]',
+     age:28,cash:1200,debt:14000,experience:2,reputation:52,salary:0,expenses:1900,credit:630,
+     cd:{brokerage:'Apex Realty',deals:8,commissions:24000,pendingDeals:[],licenseLevel:2,assetType:'brokerage'}},
+    {label:'Established agent',sub:'Age 36 · $4,000 · $8k debt · 40 deals closed',
+     age:36,cash:4000,debt:8000,experience:6,reputation:68,salary:0,expenses:2200,credit:690,
+     cd:{brokerage:'Apex Realty',deals:40,commissions:140000,pendingDeals:[],licenseLevel:3,assetType:'brokerage'}},
+  ],
+
+  assetName:'brokerage',
+  assetMarket:[
+    {name:'Small office lease',price:40000,down:8000,monthly:1200,maintenance:300,desc:'A small 3-desk office. Room to grow.',minExp:4},
+    {name:'Full brokerage license',price:80000,down:16000,monthly:0,maintenance:600,desc:'Your own brokerage. 100% commission on your deals.',minExp:6},
+  ],
+
+  workOptions:[
+    {name:'Cold-call block',desc:'2 hours of prospecting',minExp:0,
+     days:1,fatigue:18,stress:10,
+     outcomes:[
+       {w:40,r:'Three callbacks. One is a real lead.',e:{reputation:1,experience:0.05},deal:false},
+       {w:35,r:'Mostly no\'s. One polite maybe.',e:{stress:5},deal:false},
+       {w:25,r:'A warm lead from referral. Could be something.',e:{reputation:2},deal:true,dealValue:rand(220,350)*1000},
+     ]},
+    {name:'Property showing',desc:'Show a listing to clients',minExp:0,
+     days:1,fatigue:22,stress:8,
+     outcomes:[
+       {w:35,r:'Clients loved it. They\'re writing an offer.',e:{reputation:3,experience:0.08},deal:true,dealValue:rand(280,480)*1000},
+       {w:30,r:'Interested but want to see more.',e:{reputation:1},deal:false},
+       {w:20,r:'Not the right fit. Back to searching.',e:{},deal:false},
+       {w:15,r:'They made an offer on the spot.',e:{reputation:5,experience:0.12},deal:true,dealValue:rand(350,600)*1000},
+     ]},
+    {name:'Listing presentation',desc:'Pitch a seller to list with you',minExp:0.5,
+     days:1,fatigue:20,stress:14,
+     outcomes:[
+       {w:40,r:'They signed! You have a new listing.',e:{reputation:4,experience:0.1},deal:true,dealValue:rand(300,550)*1000},
+       {w:35,r:'Went well. They\'re thinking it over.',e:{reputation:2},deal:false},
+       {w:25,r:'Lost it to another agent. Back to work.',e:{stress:10,reputation:-2},deal:false},
+     ]},
+    {name:'Open house',desc:'Host a public showing',minExp:0.5,
+     days:1,fatigue:26,stress:6,
+     outcomes:[
+       {w:30,r:'Strong turnout. Two serious buyers.',e:{reputation:4,social:6},deal:true,dealValue:rand(250,450)*1000},
+       {w:40,r:'A few lookers. One left their card.',e:{reputation:2,social:3},deal:false},
+       {w:30,r:'Quiet. You answered emails.',e:{experience:0.05},deal:false},
+     ]},
+    {name:'Market research day',desc:'Study data, improve your edge',minExp:0,
+     days:1,fatigue:12,stress:-5,
+     outcomes:[
+       {w:100,r:'You know this market better than anyone now.',e:{experience:0.15,reputation:1},deal:false},
+     ]},
+    {name:'Work a pending deal',desc:'Push an active deal toward close',minExp:0,
+     days:1,fatigue:24,stress:18,
+     when:p=>(p.cd.pendingDeals||[]).length>0,
+     outcomes:[
+       {w:45,r:'Inspection done, financing clear. We\'re closing.',e:{reputation:5,experience:0.15},close:true},
+       {w:30,r:'Appraisal came in low. Renegotiating.',e:{stress:12},deal:false},
+       {w:15,r:'Deal fell through. Buyer walked.',e:{stress:20,reputation:-3},dealFail:true},
+       {w:10,r:'Smooth close — everyone\'s happy.',e:{reputation:7,experience:0.2},close:true},
+     ]},
+  ],
+
+  getWorkMoments(player){
+    const cd=player.cd;
+    const available=this.workOptions.filter(w=>
+      player.experience>=(w.minExp||0)&&(!w.when||w.when(player))
+    );
+    const opts=available.slice(0,5).map(w=>{
+      const outcome=weightedPick(w.outcomes);
+      const commSplit=cd.licenseLevel>=3?0.85:cd.licenseLevel===2?0.70:0.50;
+      let payNote='';
+      if(outcome.deal&&outcome.dealValue){
+        const comm=Math.round(outcome.dealValue*0.03*commSplit);
+        payNote=` Potential commission: ${money(comm)}.`;
+      }
+      return {
+        l:w.name,
+        sub:w.desc,
+        e:{fatigue:w.fatigue,stress:w.stress||0,experience:outcome.e.experience||0,reputation:outcome.e.reputation||0},
+        r:outcome.r+payNote,
+        _outcome:outcome,
+        _commSplit:commSplit,
+        _workDef:w,
+      };
+    });
+    opts.push({
+      l:'Take the day off',sub:'Recharge',
+      e:{fatigue:-18,health:6},
+      r:'You step back. The grind will wait.',_skip:true,
+    });
+
+    return [{
+      type:'work',
+      time:'Work day',
+      ctx:`${cd.pendingDeals?.length?`You have ${cd.pendingDeals.length} active deal${cd.pendingDeals.length>1?'s':''}. `:''}What\'s the focus today?`,
+      opts,
+      onPick:(player,opt)=>{
+        if(opt._skip)return;
+        const o=opt._outcome;
+        if(!o)return;
+        if(o.deal&&o.dealValue){
+          player.cd.pendingDeals=player.cd.pendingDeals||[];
+          player.cd.pendingDeals.push({value:o.dealValue,split:opt._commSplit});
+        }
+        if(o.close){
+          const d=player.cd.pendingDeals?player.cd.pendingDeals.shift():null;
+          if(d){
+            const comm=Math.round(d.value*0.03*d.split);
+            player.cash+=comm;
+            player.month_revenue+=comm;
+            player.cd.deals=(player.cd.deals||0)+1;
+            player.cd.commissions=(player.cd.commissions||0)+comm;
+          }
+        }
+        if(o.dealFail&&player.cd.pendingDeals?.length){
+          player.cd.pendingDeals.shift();
+        }
+        Object.assign(player,{
+          health:clamp(player.health+(o.e.health||0)),
+          reputation:clamp(player.reputation+(o.e.reputation||0)),
+        });
+      },
+    }];
+  },
+
+  getAssetOpportunityMoment(player){
+    const avail=this.assetMarket.filter(a=>player.experience>=a.minExp&&player.cash>=a.down&&player.credit_score>=600);
+    if(!avail.length)return null;
+    const item=avail[0];
+    return {
+      type:'life',
+      time:'Afternoon',
+      ctx:`You\'ve been thinking about it for a while. You have the capital. Open your own ${item.name}?`,
+      opts:[
+        {l:`Yes — open my own shop`,
+         sub:`${money(item.down)} down · ${item.desc}`,
+         e:{cash:-item.down,reputation:8,stress:15,happiness:12},
+         r:`You sign the papers. ${item.name} is yours.`,
+         _buyAsset:{...item,cond:100,loanLeft:item.price-item.down,isPaidOff:item.monthly===0,agents:[]}},
+        {l:'Not yet',e:{},r:'More time. More capital. You\'ll know when.'},
+      ],
+      onPick:(player,opt)=>{
+        if(opt._buyAsset){
+          player.assets.push(opt._buyAsset);
+          player.assetOpCooldown=90;
+        }
+      },
+    };
+  },
+
+  monthlyFleetEvents(player){
+    const lines=[];
+    player.assets.forEach(a=>{
+      if(a.agents&&a.agents.length){
+        a.agents.forEach(ag=>{
+          const r=Math.random();
+          if(r<0.08){const i=a.agents.indexOf(ag);a.agents.splice(i,1);lines.push(`Agent ${ag.name} left your brokerage.`);}
+          else if(r<0.3){const comm=rand(2000,8000);player.cash+=comm;player.month_revenue+=comm;lines.push(`${ag.name} closed a deal. Override: ${money(comm)}.`);}
+          else{lines.push(`${ag.name}: routine month.`);}
+        });
+      }
+    });
+    return lines;
+  },
+
+  dashboardExtra(player){
+    const cd=player.cd;
+    return [
+      {l:'Brokerage',v:cd.brokerage||'Apex Realty'},
+      {l:'Deals closed',v:cd.deals||0},
+      {l:'Career commissions',v:money(cd.commissions||0)},
+      {l:'Active deals',v:(cd.pendingDeals||[]).length},
+      {l:'License level',v:['','Junior','Agent','Senior','Broker'][cd.licenseLevel]||'Junior'},
+      {l:'Experience',v:player.experience.toFixed(1)+' yrs'},
+    ];
+  },
+};
+
+const CAREERS={trucker:TRUCKER,realty:REALTY};
+
+// ═══════════════════════════════════════════════
+// 6. DAY SCHEDULER
+// ═══════════════════════════════════════════════
+
+function buildDayQueue(player){
+  const queue=[];
+  const mod=CAREERS[player.career];
+
+  // 1. Morning life event (contextual, 60% chance)
+  const morningPool=MORNING_EVENTS.filter(e=>e.when(player));
+  if(morningPool.length&&Math.random()<0.6){
+    const ev=weightedPick(morningPool.map(e=>({...e,weight:e.weight})));
+    queue.push({type:'life',time:ev.time,ctx:ev.ctx(player),opts:ev.opts,_ev:ev});
+  }
+
+  // 2. Work decision (always)
+  const workMoments=mod.getWorkMoments(player);
+  queue.push(...workMoments);
+
+  // 3. Special life event (25% chance)
+  const lifePool=LIFE_EVENTS.filter(e=>e.when(player));
+  if(lifePool.length&&Math.random()<0.25){
+    const ev=weightedPick(lifePool.map(e=>({...e,weight:e.weight})));
+    queue.push({type:'life',time:ev.time,ctx:ev.ctx(player),opts:ev.opts,_ev:ev});
+  }
+
+  // 4. Asset opportunity (if conditions met and cooldown expired)
+  if(player.assetOpCooldown<=0&&Math.random()<0.15){
+    const opp=mod.getAssetOpportunityMoment(player);
+    if(opp)queue.push(opp);
+  }
+
+  // 5. Evening — exclusive choice
+  const eveningOpts=EVENING_ACTIVITIES.filter(a=>!a.when||a.when(player));
+  queue.push({
+    type:'evening',
+    time:'Evening',
+    ctx:'The day is winding down. How do you spend your evening?',
+    opts:eveningOpts.map(a=>({l:a.label,sub:a.sub,e:a.e,r:a.r})),
+    exclusive:true,
+  });
+
+  return queue;
+}
+
+// ═══════════════════════════════════════════════
+// 7. ENGINE — decay, monthly tick, save/load
+// ═══════════════════════════════════════════════
+
+function dailyDecay(player){
+  // Stress builds
+  player.stress=clamp(player.stress+2);
+  // Chronic stress hurts health
+  if(player.stress>65)player.health=clamp(player.health-1);
+  // Chronic fatigue hurts health
+  if(player.fatigue>75)player.health=clamp(player.health-2);
+  // Being broke hurts
+  if(player.cash<300){player.happiness=clamp(player.happiness-3);player.stress=clamp(player.stress+3);}
+  // Away-from-family decay
+  if(player.has_spouse){
+    player.days_no_family++;
+    if(player.days_no_family>2)player.family_rel=clamp(player.family_rel-2);
+    if(player.days_no_family>5)player.happiness=clamp(player.happiness-1);
+  }
+  // Asset opportunity cooldown
+  if(player.assetOpCooldown>0)player.assetOpCooldown--;
+}
+
+function advanceDay(player){
+  dailyDecay(player);
+  player.day++;
+  if(player.day>DAYS_PER_MONTH){player.day=1;return true;} // month ended
+  return false;
+}
+
+function monthlyTick(player){
+  const lines=[];
+  const mod=CAREERS[player.career];
+
+  // Salary (company employee)
+  if(player.monthly_salary>0){
+    player.cash+=player.monthly_salary;
+    lines.push({l:'Salary',v:player.monthly_salary,pos:true});
+  }
+
+  // Living expenses
+  player.cash=Math.max(0,player.cash-player.monthly_expenses);
+  lines.push({l:'Living expenses',v:-player.monthly_expenses,pos:false});
+
+  // Career-specific monthly events
+  const careerLines=mod.monthlyFleetEvents(player);
+
+  // Debt interest
+  if(player.debt>0){
+    const interest=Math.round(player.debt*0.01);
+    player.debt+=interest;
+    lines.push({l:'Debt interest',v:-interest,pos:false});
+  }
+
+  // Credit improvement
+  if(player.debt<5000&&player.credit_score<850)player.credit_score=Math.min(850,player.credit_score+2);
+
+  // Advance month
+  player.month++;
+  if(player.month>12){player.month=1;player.year++;player.age++;}
+
+  // Reset monthly tracking
+  const revenue=player.month_revenue;
+  player.month_revenue=0;
+
+  // Bankruptcy check
+  if(player.cash===0&&player.debt>80000){
+    player.health=0; // triggers game over
+  }
+
+  return{lines,careerLines,revenue};
+}
+
+function checkGameOver(player){
+  if(player.health<=0)return'Your health hit zero. Burnout, stress, and neglect caught up with you.';
+  if(player.cash===0&&player.debt>150000)return'Debt overwhelmed you. The banks took everything.';
+  return null;
+}
+
+function saveGame(player){
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify(player));}catch(e){}
+}
+function loadGame(){
+  try{const d=localStorage.getItem(SAVE_KEY);return d?JSON.parse(d):null;}catch(e){return null;}
+}
+function deleteSave(){try{localStorage.removeItem(SAVE_KEY);}catch(e){}}
+
+// ═══════════════════════════════════════════════
+// 8. UI SYSTEM
+// ═══════════════════════════════════════════════
+
+// Color helpers
+function barColor(v){return v>=60?'fg':v>=35?'fy':'fr';}
+function statBar(label,v,max=100){
+  const pv=Math.round((v/max)*100);
+  const col=barColor(pv);
+  return `<div class="bar-row">
+    <div class="bar-lbl">${label}</div>
+    <div class="bar-track"><div class="bar-fill ${col}" style="width:${pv}%"></div></div>
+    <div class="bar-val">${v}</div>
+  </div>`;
+}
+function effectHtml(logs){
+  if(!logs||!logs.length)return'';
+  return'<div class="effect-line">'+logs.map(l=>`<span class="${l.v>=0?'ep':'en'}">${l.v>=0?'+':''}${l.label==='cash'?money(l.v):l.v} ${l.label}</span>`).join(' · ')+'</div>';
+}
+
+// Status panel (read-only overlay)
+function renderStatusPanel(player){
+  const mod=CAREERS[player.career];
+  const extra=mod.dashboardExtra(player);
+  const assets=player.assets;
+  const sp=document.getElementById('status-panel');
+  sp.className='open';
+  sp.innerHTML=`
+    <h2>${player.name} &mdash; ${mod.name}</h2>
+    <small class="dim">Day ${player.day} · Month ${player.month} · Year ${player.year} · Age ${player.age}</small>
+    <hr>
+    <div class="card">
+      <div class="card-head">Finances</div>
+      <div class="sum-row"><span>Cash</span><span class="g">${money(player.cash)}</span></div>
+      <div class="sum-row"><span>Debt</span><span class="r">${money(player.debt)}</span></div>
+      <div class="sum-row total"><span>Net</span><span class="${player.cash-player.debt>=0?'g':'r'}">${money(player.cash-player.debt)}</span></div>
+      <div class="sum-row"><span>Credit score</span><span>${player.credit_score}</span></div>
+      <div class="sum-row"><span>Monthly salary</span><span>${money(player.monthly_salary)}</span></div>
+      <div class="sum-row"><span>Monthly expenses</span><span class="r">${money(player.monthly_expenses)}</span></div>
+    </div>
+    <div class="card">
+      <div class="card-head">Life</div>
+      ${statBar('Health',player.health)}
+      ${statBar('Fatigue',player.fatigue)}
+      ${statBar('Happiness',player.happiness)}
+      ${statBar('Stress',player.stress)}
+      ${statBar('Reputation',player.reputation)}
+      ${statBar('Family',player.family_rel)}
+      ${statBar('Social',player.social)}
+    </div>
+    <div class="card">
+      <div class="card-head">Career</div>
+      ${extra.map(r=>`<div class="sum-row"><span>${r.l}</span><span>${r.v}</span></div>`).join('')}
+    </div>
+    ${assets.length?`<div class="card">
+      <div class="card-head">Assets</div>
+      ${assets.map(a=>`<div class="asset-row">
+        <div>${a.name}</div>
+        <small class="dim">Condition ${a.cond||'?'}/100 · ${a.isPaidOff?'<span class="g">Paid off</span>':`Loan: ${money(a.loanLeft)}`}${a.driver?` · Driver: ${a.driver}`:''}</small>
+      </div>`).join('')}
+    </div>`:''}
+    ${player.has_spouse?`<div class="card"><div class="card-head">Family</div>
+      <div class="sum-row"><span>Partner</span><span>${player.spouse_name||'Your partner'}</span></div>
+      ${player.has_kids?`<div class="sum-row"><span>Kids</span><span>${player.num_kids}</span></div>`:''}
+    </div>`:''}
+    <button onclick="closeStatus()">Close</button>
+  `;
+}
+function closeStatus(){document.getElementById('status-panel').className='';}
+
+// Top bar
+function renderTopBar(player){
+  return`<div id="topbar">
+    <div>
+      <div class="cash">${money(player.cash)}</div>
+      <div class="date dim">Day ${player.day} · Mo ${player.month} · ${player.year}</div>
+    </div>
+    <button class="peek-btn" onclick="G.showStatus()">[ stats ]</button>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════
+// 9. GAME CONTROLLER
+// ═══════════════════════════════════════════════
+
+const G={
+  player:null,
+  queue:[],
+  currentMoment:null,
+
+  render(html){document.getElementById('app').innerHTML=html;},
+
+  // ── MAIN MENU ──
+  showMainMenu(){
+    const hasSave=!!loadGame();
+    this.render(`
+      <div class="title-hero">
+        <h1>LIFE SIM</h1>
+        <p class="dim">Every choice shapes the story.</p>
+      </div>
+      ${hasSave?`<button onclick="G.continueGame()"><span class="btn-label">Continue</span><span class="btn-sub">Resume your last life</span></button>`:''}
+      <button onclick="G.showCareerSelect()"><span class="btn-label">New Game</span><span class="btn-sub">Start a new life</span></button>
+      <hr>
+      <p class="dim" style="font-size:12px;text-align:center;">A daily life sim — no life-area menus. Decisions come to you.</p>
+    `);
+  },
+
+  // ── CAREER SELECT ──
+  showCareerSelect(){
+    const clist=Object.values(CAREERS).map((m,i)=>`
+      <div class="career-card" onclick="G.showProfileSelect('${m.id}')">
+        <h3>${m.name}</h3>
+        <p>${m.tagline}</p>
+        <small>${m.desc}</small>
+      </div>
+    `).join('');
+    this.render(`
+      <h2>Choose your career</h2>
+      ${clist}
+      <button class="btn-muted" onclick="G.showMainMenu()">Back</button>
+    `);
+  },
+
+  // ── PROFILE SELECT ──
+  showProfileSelect(careerId){
+    const mod=CAREERS[careerId];
+    const profiles=mod.profiles.map((p,i)=>`
+      <button onclick="G.showNameEntry('${careerId}',${i})">
+        <span class="btn-label">${p.label}</span>
+        <span class="btn-sub">${p.sub}</span>
+      </button>
+    `).join('');
+    this.render(`
+      <h2>${mod.name}</h2>
+      <p class="dim">${mod.desc}</p>
+      <hr>
+      <div class="section-label">Starting profile</div>
+      ${profiles}
+      <button class="btn-muted" onclick="G.showCareerSelect()">Back</button>
+    `);
+  },
+
+  // ── NAME ENTRY ──
+  showNameEntry(careerId,profileIdx){
+    this.render(`
+      <h2>What's your name?</h2>
+      <input type="text" id="name-in" placeholder="Enter your name" maxlength="20" autofocus>
+      <button onclick="G.startNewGame('${careerId}',${profileIdx})"><span class="btn-label">Start</span></button>
+      <button class="btn-muted" onclick="G.showProfileSelect('${careerId}')">Back</button>
+    `);
+    setTimeout(()=>{const el=document.getElementById('name-in');if(el)el.focus();},100);
+  },
+
+  startNewGame(careerId,profileIdx){
+    const el=document.getElementById('name-in');
+    const name=(el?.value||'').trim()||'Driver';
+    deleteSave();
+    this.player=createPlayer(name,careerId,profileIdx);
+    this.beginDay();
+  },
+
+  continueGame(){
+    const p=loadGame();
+    if(!p){this.showMainMenu();return;}
+    this.player=p;
+    this.beginDay();
+  },
+
+  // ── DAY START ──
+  beginDay(){
+    this.queue=buildDayQueue(this.player);
+    this.player.dayLog=[];
+    this.nextMoment();
+  },
+
+  // ── MOMENT FLOW ──
+  nextMoment(){
+    if(!this.queue.length){this.endDay();return;}
+    this.currentMoment=this.queue.shift();
+    this.renderMoment(this.currentMoment);
+  },
+
+  renderMoment(moment){
+    const opts=moment.opts.map((o,i)=>`
+      <button onclick="G.pickOption(${i})">
+        <span class="btn-label">${esc(o.l)}</span>
+        ${o.sub?`<span class="btn-sub">${esc(o.sub)}</span>`:''}
+      </button>
+    `).join('');
+    this.render(`
+      ${renderTopBar(this.player)}
+      <div class="moment-time">${moment.time}</div>
+      <div class="moment-context">${moment.ctx}</div>
+      ${opts}
+    `);
+  },
+
+  pickOption(idx){
+    const moment=this.currentMoment;
+    const opt=moment.opts[idx];
+    // Apply effects
+    const logs=applyEffects(this.player,opt.e||{});
+    // Career-specific callback
+    if(moment.onPick)moment.onPick(this.player,opt);
+    // Life event after-hook
+    if(moment._ev?.after)moment._ev.after(this.player);
+    if(opt._buyAsset&&moment.onPick){}// handled above
+    // Family contact tracking
+    if(['call_home','spouse_call','spouse_morning','new_partner','propose_marriage','baby_news'].includes(moment._ev?.id||'')
+       ||['call_home','visit_family'].includes(opt.id||'')){
+      this.player.days_no_family=0;
+    }
+    if(opt.e&&(opt.e.family_rel||0)>0)this.player.days_no_family=0;
+    // Log
+    this.player.dayLog.push(opt.r||'');
+    // Handle multi-day routes
+    if(opt._routeDays>0){
+      this.player.cd.onRouteDays=opt._routeDays;
+      this.player.cd.routePay=opt._routePay||0;
+    }
+    if(opt._miles)this.player.cd.miles=(this.player.cd.miles||0)+opt._miles;
+    this.renderResult(opt.r||'Done.',logs,moment.forced);
+  },
+
+  renderResult(resultText,logs,skipNext=false){
+    const effectHtml2=logs&&logs.length
+      ?'<div class="effect-line">'+logs.map(l=>`<span class="${l.v>=0?'ep':'en'}">${l.v>=0?'+':''}${l.label==='cash'?money(l.v):l.v} ${l.label}</span>`).join(' &nbsp;')+'</div>'
+      :'';
+    this.render(`
+      ${renderTopBar(this.player)}
+      <div class="result-box">${esc(resultText)}${effectHtml2}</div>
+      <button onclick="G.nextMoment()"><span class="btn-label">Continue →</span></button>
+    `);
+  },
+
+  // ── END OF DAY ──
+  endDay(){
+    const monthEnded=advanceDay(this.player);
+    saveGame(this.player);
+
+    // Game over check
+    const over=checkGameOver(this.player);
+    if(over){this.showGameOver(over);return;}
+
+    // Win check
+    const mod=CAREERS[this.player.career];
+    const win=mod.winCondition(this.player);
+    if(win){this.showWin(win);return;}
+
+    if(monthEnded){
+      this.showMonthEnd();
+    } else {
+      this.showDaySummary();
+    }
+  },
+
+  showDaySummary(){
+    const p=this.player;
+    // Build a minimal summary showing today's vibe
+    const alerts=[];
+    if(p.fatigue>75)alerts.push(`<span class="y">⚠ Fatigue high (${p.fatigue})</span>`);
+    if(p.health<40)alerts.push(`<span class="r">⚠ Health low (${p.health})</span>`);
+    if(p.stress>70)alerts.push(`<span class="r">⚠ Stress high (${p.stress})</span>`);
+    if(p.has_spouse&&p.days_no_family>3)alerts.push(`<span class="y">⚠ ${p.days_no_family} days without calling home</span>`);
+    if(p.cash<400)alerts.push(`<span class="r">⚠ Cash is thin (${money(p.cash)})</span>`);
+
+    this.render(`
+      ${renderTopBar(p)}
+      <div class="dim" style="font-size:11px;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">Day ${p.day-1>0?p.day-1:DAYS_PER_MONTH} done</div>
+      ${alerts.length?`<div class="card" style="border-color:#3a2a00;">${alerts.join('<br>')}</div>`:''}
+      <p class="dim" style="font-size:13px;">${p.dayLog.slice(-1)[0]||'Another day in the books.'}</p>
+      <button onclick="G.beginDay()"><span class="btn-label">Start next day →</span></button>
+      <button class="btn-muted" onclick="G.showStatus()">Check stats</button>
+    `);
+  },
+
+  // ── MONTH END ──
+  showMonthEnd(){
+    const p=this.player;
+    const{lines,careerLines,revenue}=monthlyTick(p);
+    saveGame(p);
+
+    const rowsHtml=lines.map(r=>`
+      <div class="sum-row">
+        <span>${r.l}</span>
+        <span class="${r.pos?'g':'r'}">${r.pos?'+':'-'}${money(Math.abs(r.v))}</span>
+      </div>
+    `).join('');
+
+    const careerHtml=careerLines.length
+      ?`<div class="card"><div class="card-head">Fleet / Team</div>${careerLines.map(l=>`<p style="font-size:13px;margin:4px 0;">${esc(l)}</p>`).join('')}</div>`:'';
+
+    const over=checkGameOver(p);
+    if(over){this.showGameOver(over);return;}
+
+    this.render(`
+      ${renderTopBar(p)}
+      <h2>Month ${p.month-1>0?p.month-1:12} Summary</h2>
+      <div class="card">
+        <div class="card-head">Finances</div>
+        ${revenue>0?`<div class="sum-row"><span>Revenue earned</span><span class="g">+${money(revenue)}</span></div>`:''}
+        ${rowsHtml}
+        <div class="sum-row total"><span>Cash now</span><span class="${p.cash>0?'g':'r'}">${money(p.cash)}</span></div>
+      </div>
+      ${careerHtml}
+      <div class="card">
+        <div class="card-head">Life check</div>
+        ${statBar('Health',p.health)}
+        ${statBar('Happiness',p.happiness)}
+        ${statBar('Family',p.family_rel)}
+        ${statBar('Stress',p.stress)}
+      </div>
+      <button onclick="G.beginDay()"><span class="btn-label">Start Month ${p.month} →</span></button>
+    `);
+  },
+
+  // ── WIN ──
+  showWin(msg){
+    const p=this.player;
+    deleteSave();
+    this.render(`
+      <div style="text-align:center;padding:40px 0;">
+        <h1 style="font-size:1.6em;margin-bottom:10px;">YOU MADE IT</h1>
+        <p class="g">${esc(msg)}</p>
+        <hr>
+        <p class="dim">Net worth: ${money(p.cash-p.debt)}</p>
+        <p class="dim">Age: ${p.age} · Year: ${p.year}</p>
+        <hr>
+        <button onclick="G.showMainMenu()">Play again</button>
+      </div>
+    `);
+  },
+
+  // ── GAME OVER ──
+  showGameOver(msg){
+    const p=this.player;
+    deleteSave();
+    this.render(`
+      <div style="text-align:center;padding:40px 0;">
+        <h1 style="color:var(--red);font-size:1.4em;margin-bottom:10px;">GAME OVER</h1>
+        <p class="dim">${esc(msg)}</p>
+        <hr>
+        <p class="dim">Cash: ${money(p.cash)} · Debt: ${money(p.debt)}</p>
+        <p class="dim">Lived to age ${p.age}. Year ${p.year}.</p>
+        <hr>
+        <button onclick="G.showMainMenu()">Try again</button>
+      </div>
+    `);
+  },
+
+  showStatus(){
+    renderStatusPanel(this.player);
+  },
+};
+
+// ═══════════════════════════════════════════════
+// 10. INIT
+// ═══════════════════════════════════════════════
+
+G.showMainMenu();
+</script>
+</body>
+</html>
